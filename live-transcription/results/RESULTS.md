@@ -2,9 +2,25 @@
 
 Pipeline: MimicScribe's spoken-form fine-tune of Parakeet Ultra (a post-training of Parakeet TDT 0.6B v3) on CoreML, with the four fine-tuned top Conformer encoder layers exported in native FP16, transcribing in real time from overlapping listening windows on Apple Silicon.
 
-This page is the unified speech-recognition hub. Every section below reflects the shipped FP16 top-4 spoken-form model (`9e462b9f`), with all live streaming pipeline axes, long-form number-seam stress tests, live display captures, quiet-machine footprint measurements, and determinism re-measured on the `270d9cc4b` release build (**2026-11-26**). Multilingual results across all 25 languages live in [multilingual/RESULTS.md](../../multilingual/RESULTS.md); the historical cross-model comparison lives in [asr-bakeoff/RESULTS.md](../../asr-bakeoff/RESULTS.md).
+This page is the unified speech-recognition hub. The latest shipped spoken-form model is `e2061ca2` (**2026-11-30**, FP16 top-4), summarized immediately below; the full streaming pipeline re-pin, live display captures, quiet-machine footprint measurements, Break-It v1–v4 and `1.4×` baseline table, and determinism checks were measured on the `270d9cc4b` release build (**2026-11-26**) with the prior FP16 top-4 revision (`9e462b9f`, identical model layout and bundle size). Multilingual results across all 25 languages live in [multilingual/RESULTS.md](../../multilingual/RESULTS.md); the historical cross-model comparison lives in [asr-bakeoff/RESULTS.md](../../asr-bakeoff/RESULTS.md).
 
-## Speech model evaluation (FP16 top-4, `9e462b9f`)
+## Latest shipped speech model (`e2061ca2`, 2026-11-30)
+
+Built on the same FP16 top-4 encoder + decoder + joint layout as `9e462b9f`, the `e2061ca2` revision targets rare live-preview digit flashes without touching non-English behavior or codes.
+
+| Evaluation | Stock Parakeet Ultra (`95eaa59a`) | Spoken-form `e2061ca2` | Change vs. Stock |
+|---|---:|---:|---:|
+| **Unseen multi-speaker meetings** (46 held-out AMI meetings, ~282k words, raw WER) | 22.70% | **22.10%** | **−0.59 pp** (−1,671 net errors, 0 merge regressions) |
+| **Unseen earnings calls — numbers right** (10 held-out Earnings-22 calls, 2,425 figures) | 2,169 (89.4%) | **2,228 (91.9%)** | **+59 figures** (−2.43 pp value error) |
+| **Unseen earnings calls — currencies** (171 sites: kept / mangled / front-only / stray) | 141 / 0 / 26 / 0 | **146 / 0 / 0 / 0** | +5 kept, **0** front-only/mangled/stray |
+| **Unseen earnings calls — periods after numbers lost** (332 sentence-end sites) | 70 | **74** | +4 (ties `9e462b9f`) |
+| **Held-out English edge cases (Break-It v4)** — 12 meetings | 634 / 642 (98.8%) | **641 / 642 (99.8%)** | **+7 figures** (0/271 window-flip mismatches) |
+| **Fast speech at `1.4×` playback** — 5 EN meetings | 606 / 661 (91.7%) | **640 / 661 (96.8%)** | **+34 figures** (0 dropped, 0 false repeats) |
+
+- **Live preview digit-flash reduction:** Across 80 minutes of unseen multi-speaker meetings, mid-utterance digit flashes fall to **0 of 825** decodes (from 1/825 on `9e462b9f`); on dense held-out English stress audio, flashes fall to **0 of 2,883** decodes (from 1/2,874 on `9e462b9f`); on targeted real-speech flash sites, rate drops from **23/124 (18.5%)** on `9e462b9f` to **1/122 (0.8%, 0 ordinary digits)**.
+- **Multilingual FLEURS-25 verification (paired INT8 exports of `e2061ca2` vs. `9e462b9f` on `def83015c8a8`, all 6,039 clips):** **−0.043 pp** pooled WER delta (95% CI `−0.089` to `+0.006`), **25/25** languages non-worse, **0.00 pp** non-English number accuracy delta (`+0` net change), **0** English leaks across **5,799** non-English clips, and English FLEURS digit emissions drop **4 → 0**.
+
+## Speech model evaluation (FP16 top-4, `9e462b9f`, 2026-11-26 baseline)
 
 Every row below compares unmodified stock Parakeet Ultra (`95eaa59a`) against MimicScribe's retrained spoken-form FP16 top-4 model (`9e462b9f`) through the same release build on the same Apple Silicon Mac, with no transcription caches.
 
@@ -48,7 +64,7 @@ Per-language breakdown on the multilingual stress suites (figures intact, stock 
 
 ## Live streaming pipeline benchmarks (2026-11-26 — `270d9cc4b`)
 
-Run date: **2026-11-26**, clean release binary of `270d9cc4b` comparing stock Parakeet Ultra (`95eaa59a`) and the shipped spoken-form FP16 top-4 model (`9e462b9f`), with all transcription and window caches disabled. Corpus: 16 AMI meetings (8.5 hours, headset mixdown — every speaker's close-talk microphone summed to one channel) and 11 Earnings-21 calls (10.3 hours, Rev.com human references with punctuation and casing). Live display stability, latency, and the live view against the script were re-recorded on `270d9cc4b` with the shipped model.
+Run date: **2026-11-26**, clean release binary of `270d9cc4b` comparing stock Parakeet Ultra (`95eaa59a`) and the 2026-11-26 baseline spoken-form FP16 top-4 model (`9e462b9f`), with all transcription and window caches disabled. Corpus: 16 AMI meetings (8.5 hours, headset mixdown — every speaker's close-talk microphone summed to one channel) and 11 Earnings-21 calls (10.3 hours, Rev.com human references with punctuation and casing). Live display stability, latency, and the live view against the script were re-recorded on `270d9cc4b` with `9e462b9f`.
 
 ## Headline numbers
 
@@ -84,7 +100,7 @@ The fine-tune deletes 199 fewer reference words and makes 43 fewer substitutions
 
 **On the 11 Earnings-21 calls (97,504 normalized reference tokens):** deletions fall `2,264 → 2,068` (−196), total insertions move `1,661 → 1,718` (+57), actionable insertions fall `768 → 763` (−5), and normalized error rate falls `8.78% → 8.65%` (−0.13 pp).
 
-**Content WER across all 27 files (18.8 hours, 165,754 content words, filled pauses and casual contractions folded, numbers excluded — the same basis as [the ASR bake-off](../../asr-bakeoff/RESULTS.md)):** stock Parakeet Ultra reads `13.41%` (AMI-16 `20.39%`, Earnings-21 `7.51%`, `del 10,231`) and the shipped FP16 top-4 fine-tune reads **`13.43%`** (AMI-16 **`20.29%`**, −0.10 pp; Earnings-21 `7.62%`, +0.11 pp; `sub 7,272`, `del 10,183`, `ins 4,805`), down from `13.59%` on the 2026-10-14 build (of which `0.02 pp` is a minor `dunno`/ordinal scorer update applied equally to every arm). Across those 18.8 hours, the shipped pipeline drops **10,183** content words — compared with `10,231` on stock Ultra in the same build and `14,260` on stock Parakeet v3 through FluidAudio's batch runner (**29% fewer words dropped**; see [the ASR bake-off](../../asr-bakeoff/RESULTS.md) for the historical multi-model table). On the single meeting (`IS1009a`) used in the streaming-model bake-off, clean-speech deletion with fillers stripped is **`1.4%`** (`18 of 1,273` words, vs. `1.5%` on stock Ultra in the same build and `7.1%` on the best real-time streaming model tested).
+**Content WER across all 27 files (18.8 hours, 165,754 content words, filled pauses and casual contractions folded, numbers excluded — the same basis as [the ASR bake-off](../../asr-bakeoff/RESULTS.md)):** stock Parakeet Ultra reads `13.41%` (AMI-16 `20.39%`, Earnings-21 `7.51%`, `del 10,231`) and the 2026-11-26 baseline FP16 top-4 fine-tune (`9e462b9f`) reads **`13.43%`** (AMI-16 **`20.29%`**, −0.10 pp; Earnings-21 `7.62%`, +0.11 pp; `sub 7,272`, `del 10,183`, `ins 4,805`), down from `13.59%` on the 2026-10-14 build (of which `0.02 pp` is a minor `dunno`/ordinal scorer update applied equally to every arm). Across those 18.8 hours, the `9e462b9f` pipeline drops **10,183** content words — compared with `10,231` on stock Ultra in the same build and `14,260` on stock Parakeet v3 through FluidAudio's batch runner (**29% fewer words dropped**; see [the ASR bake-off](../../asr-bakeoff/RESULTS.md) for the historical multi-model table). On the single meeting (`IS1009a`) used in the streaming-model bake-off, clean-speech deletion with fillers stripped is **`1.4%`** (`18 of 1,273` words, vs. `1.5%` on stock Ultra in the same build and `7.1%` on the best real-time streaming model tested).
 
 **We do not publish an absolute AMI word error rate as a standalone headline.** The AMI reference is the time-ordered union of every speaker's channel, so where two people talk at once it interleaves words no single-stream decoder can emit in order, and each scores as an error however good the recognizer is. That bias is large and constant across builds, which is why the paired delta is meaningful while the raw AMI level is not.
 
@@ -131,9 +147,9 @@ Compared against stock Ultra on the same `270d9cc4b` build, the spoken-form mode
 
 ## Live display stability
 
-"Text shown as final stays final." The display commits in two tiers and the promise attaches only to the committed tier. Re-recorded **2026-11-26** on `270d9cc4b` with the shipped FP16 top-4 model across 4 recorded meeting sessions (`ES2004a`, `IS1009b`, `IS1009c`, `TS3003a`):
+"Text shown as final stays final." The display commits in two tiers and the promise attaches only to the committed tier. Re-recorded **2026-11-26** on `270d9cc4b` with `9e462b9f` (FP16 top-4) across 4 recorded meeting sessions (`ES2004a`, `IS1009b`, `IS1009c`, `TS3003a`):
 
-| | Previous published (2026-09-27, stock Ultra) | Current (2026-11-26, FP16 top-4) |
+| | Previous published (2026-09-27, stock Ultra) | Baseline `9e462b9f` (2026-11-26, FP16 top-4) |
 |---|---:|---:|
 | Committed text that later changed | 0.31% | **0.28%** *(541 of 191,049)* |
 | Provisional tail text that later changed | 4.95% | **4.26%** *(3,951 of 92,741)* |
@@ -146,7 +162,7 @@ The committed tier holds at **0.28%** (well inside the 1.0% ceiling and ~15× st
 
 How long after you stop speaking until the words stop moving. Measured on the same four 2026-11-26 capture sessions as the stability table above (stability and latency are always published together because committing faster trades against revision rate):
 
-| Capture | Pauses measured | Previous (2026-09-27, stock Ultra) | Current (2026-11-26, FP16 top-4) |
+| Capture | Pauses measured | Previous (2026-09-27, stock Ultra) | Baseline `9e462b9f` (2026-11-26, FP16 top-4) |
 |---|---:|---:|---:|
 | ES2004a | 46 | 8.4 s | **7.6 s** |
 | IS1009b | 30 | 6.7 s | **5.8 s** |
@@ -206,7 +222,7 @@ The live view is one pass over the audio; the transcript you keep is the one tha
 | Numbers in the transcript that nobody said | 63 | **58** |
 | Numbers damaged where two decoding windows were stitched | 10 | **0** |
 
-By kind of number, on the shipped spoken-form FP16 top-4 model:
+By kind of number, on the `9e462b9f` spoken-form FP16 top-4 baseline:
 
 | | Scored | Intact | Different | Dropped | Nobody said |
 |---|---:|---:|---:|---:|---:|
@@ -293,7 +309,7 @@ A wrong number is not one thing: `$17 million` for `$17.5 million` is a small er
 | 10× to under 1,000× | 10 | **8** | tracked |
 | 1,000× or more | 5 | **2** | tracked, named below |
 
-Every member of the `1,000× or more` row on the shipped model:
+Every member of the `1,000× or more` row on the `9e462b9f` baseline:
 
 | The reference says | The transcript says | What it is |
 |---|---|---|
@@ -322,11 +338,11 @@ The three files that moved slightly worse are `4366522` (+0.35 pp), `4366893` (+
 
 ## Determinism
 
-Same audio in, byte-identical transcript out, verified rather than asserted. On **2026-11-26** (`270d9cc4b`, shipped FP16 top-4 model `9e462b9f`), all 27 files (16 AMI + 11 Earnings-21) were decoded twice from cold with no ASR cache: **27 of 27** saved-transcript JSON files agreed **byte for byte (`0` diffs)**.
+Same audio in, byte-identical transcript out, verified rather than asserted. On **2026-11-26** (`270d9cc4b`, FP16 top-4 baseline `9e462b9f`), all 27 files (16 AMI + 11 Earnings-21) were decoded twice from cold with no ASR cache: **27 of 27** saved-transcript JSON files agreed **byte for byte (`0` diffs)**.
 
 ## Speed and memory on Apple Silicon
 
-Quiet-machine release measurements on an M1 Max (10-core, 32 GB, macOS 27.0) with the shipped FP16 top-4 model (`9e462b9f`; memory, CPU, and pipeline throughput on `270d9cc4b`, first-launch compile on `005e86e2d` with the same `9e462b9f` weights):
+Quiet-machine release measurements on an M1 Max (10-core, 32 GB, macOS 27.0) with the `9e462b9f` FP16 top-4 model (memory, CPU, and pipeline throughput on `270d9cc4b`, first-launch compile on `005e86e2d` with the same `9e462b9f` weights; `e2061ca2` shares the identical Core ML layout and bundle size):
 
 | Measurement | Value | Basis |
 |---|---:|---|
@@ -354,8 +370,13 @@ AMI-16 and Earnings-21 are reported separately for every axis where they measure
 
 | Axis | Commit / Binary | Measured | Basis |
 |---|---|---|---|
-| Unseen AMI holdout (raw WER & speed) | `27d658215705` (model `9e462b9f`) | **2026-11-25** | 46 unseen AMI meetings (~282k words, aggregate-only) |
-| Unseen Earnings-22 holdout (numbers, currency, stops) | `27d658215705` (model `9e462b9f`) | **2026-11-25** | 10 unseen Earnings-22 calls (2,425 figures, aggregate-only) |
+| Unseen AMI holdout (`e2061ca2` raw WER) | `27d658215705` (model `e2061ca2`) | **2026-11-30** | 46 unseen AMI meetings (~282k words, aggregate-only) |
+| Unseen Earnings-22 holdout (`e2061ca2` numbers, currency, stops) | `27d658215705` (model `e2061ca2`) | **2026-11-30** | 10 unseen Earnings-22 calls (2,425 figures, aggregate-only) |
+| Break-It v4 & `1.4×` fast speech (`e2061ca2`) | `27d658215705` (model `e2061ca2`) | **2026-11-30** | Break-It v4 (12 EN) & `1.4×` (5 EN) vs. stock `270d9cc4b` |
+| Live preview digit-flash checks (`e2061ca2`) | `27d658215705` (model `e2061ca2`) | **2026-11-30** | 80 min unseen meetings, dense held-out EN audio, targeted flash sites |
+| Paired FLEURS-25 verification (`e2061ca2` vs. `9e462b9f`) | `def83015c8a8` (INT8 exports) | **2026-11-30** | 6,039 primary clips (5,799 non-English clips) |
+| Unseen AMI holdout (`9e462b9f` raw WER & speed) | `27d658215705` (model `9e462b9f`) | **2026-11-25** | 46 unseen AMI meetings (~282k words, aggregate-only) |
+| Unseen Earnings-22 holdout (`9e462b9f` numbers, currency, stops) | `27d658215705` (model `9e462b9f`) | **2026-11-25** | 10 unseen Earnings-22 calls (2,425 figures, aggregate-only) |
 | 22 real earnings calls (numbers, repeats, stability) | `27d658215705` (model `9e462b9f`) | **2026-11-25** | 22 calls (5,606 figures) |
 | Multilingual WER & non-English numbers | `5dbccc68543c` (model `9e462b9f`) | **2026-11-25** | 25 languages on FLEURS (6,039 + 800 clips) |
 | Break-It long-form seams & `1.4×` fast speech | `270d9cc4b` (model `9e462b9f`) | **2026-11-26** | v1 (24), v3 (7), v4 (12), `1.4×` (5 EN) — paired stock vs. spoken |
@@ -371,11 +392,11 @@ AMI-16 and Earnings-21 are reported separately for every axis where they measure
 | Footprint, CPU & pipeline speed | `270d9cc4b` (model `9e462b9f`) | **2026-11-26** | M1 Max 10-core 32 GB, macOS 27.0, quiet machine |
 | First-launch Neural Engine compile | `005e86e2d` (model `9e462b9f`) | **2026-11-25** | M1 Max 10-core 32 GB, macOS 27.0, empty compile cache |
 
-**One build, two models.** Every paired comparison above runs stock Parakeet Ultra (`95eaa59a`) and the spoken-form FP16 top-4 fine-tune (`9e462b9f`) through the exact same release binary with fresh per-arm sandboxes and no transcription cache.
+**One build, two models.** Every `2026-11-25`/`2026-11-26` paired comparison above runs stock Parakeet Ultra (`95eaa59a`) and the `9e462b9f` baseline through the exact same release binary with fresh per-arm sandboxes and no transcription cache. For `e2061ca2` (**2026-11-30**), unseen AMI/Earnings-22 holdouts run against Stock on `27d658215705`, Break-It v4 and `1.4×` run on `27d658215705` (with Stock measured on `270d9cc4b`, where `9e462b9f` matches identically at `641/642` and `639/661` across both binaries), and the paired FLEURS-25 verification compares the INT8 exports of `e2061ca2` vs. `9e462b9f` on `def83015c8a8`.
 
 **The scoring basis is stated because it matters.** The product writes English numbers as spoken words, so corpus word-accuracy scorers align numbers on one basis (digit-normalized scoring on both sides for the pipeline word-accuracy and loss-clumping rows; content-word Levenshtein excluding numbers on the 27-file content WER row; raw full-vocabulary WER on the 46-meeting unseen AMI holdout). All number rows score the transcript as saved by numeric value.
 
-Current model: MimicScribe's spoken-form FP16 top-4 fine-tune of Parakeet Ultra (`MimicScribe/parakeet-ultra-spoken-coreml` at `9e462b9f`, top-4 Conformer encoder layers in FP16 plus decoder and joint weights on `FluidInference/parakeet-ultra-coreml` at `95eaa59a`), Apple Silicon. The stock Parakeet Ultra column is `95eaa59a` unmodified.
+Current shipped model: MimicScribe's spoken-form FP16 top-4 fine-tune of Parakeet Ultra (`MimicScribe/parakeet-ultra-spoken-coreml` at `e2061ca2`; top-4 Conformer encoder layers in FP16 plus decoder and joint weights on `FluidInference/parakeet-ultra-coreml` at `95eaa59a`), Apple Silicon. The full 2026-11-26 streaming, footprint, and 25-language per-language tables reflect the prior FP16 top-4 revision (`9e462b9f`). The stock Parakeet Ultra column is `95eaa59a` unmodified.
 
 ## Pins
 

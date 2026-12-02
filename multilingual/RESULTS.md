@@ -16,7 +16,7 @@ MimicScribe's fine-tune never saw the FLEURS test split.
 
 - Each clip is transcribed on-device by the MimicScribe app on Apple Silicon. Both models run inside the same release build on the same Mac; only the model weights change.
   - **Stock Ultra:** unmodified Parakeet Ultra ([FluidInference/parakeet-ultra-coreml](https://huggingface.co/FluidInference/parakeet-ultra-coreml), `95eaa59a`).
-  - **Spoken-form fine-tune (FP16 top-4):** MimicScribe's fine-tune ([MimicScribe/parakeet-ultra-spoken-coreml](https://huggingface.co/MimicScribe/parakeet-ultra-spoken-coreml), `9e462b9f`), trained to write English numbers, currencies, and dates in spoken form while keeping all other languages at stock behavior, with the four fine-tuned top Conformer encoder layers exported in native FP16.
+  - **Spoken-form fine-tune (FP16 top-4):** MimicScribe's fine-tune ([MimicScribe/parakeet-ultra-spoken-coreml](https://huggingface.co/MimicScribe/parakeet-ultra-spoken-coreml), `9e462b9f` for the 2026-11-25 per-language table below; latest shipped revision `e2061ca2` verified in summary below), trained to write English numbers, currencies, and dates in spoken form while keeping all other languages at stock behavior, with the four fine-tuned top Conformer encoder layers exported in native FP16.
 - **Number-neutral WER (main basis):** lowercase, punctuation stripped on both sides, restricted to utterances whose reference contains no digits (4,912 of 6,039). FLEURS references write numbers as digits ("70 km"), so an English spoken-form output would otherwise score as an error.
 - **Non-English spoken numbers (right column):** every spoken number in the 24 non-English languages is checked by numeric value (whether rendered as digits or words), catching corrupted values or dropped numbers that number-neutral WER hides.
 - **Change:** fine-tune minus stock Ultra, in percentage points, with a 95% paired cluster-bootstrap confidence interval. An interval spanning 0 means no measurable change.
@@ -67,12 +67,13 @@ MimicScribe's fine-tune never saw the FLEURS test split.
 - **Overall parity:** Mean number-neutral WER across all 25 languages is **10.04% vs. 10.06%** on stock Ultra (−0.03 pp, 95% CI −0.08 to +0.03). Greek (−0.64 pp) and English (−0.30 pp) improve measurably; Spanish (+0.08 pp, CI +0.02 to +0.16), Lithuanian (+0.41 pp, CI −0.03 to +0.83), and Maltese (+0.27 pp, CI −0.11 to +0.65) lean slightly worse.
 - **Non-English spoken numbers:** Across all 24 non-English languages in the primary set, numeric accuracy ties stock Ultra exactly at **1,604 / 1,786 (89.81%, +0.00 pp, CI −0.53 to +0.54)**. Maltese drops 4 numbers (48/73 → 44/73) and German drops 2 (69/79 → 67/79), balanced by small gains in Swedish, Polish, Finnish, Czech, Hungarian, Estonian, and Slovenian. On the smaller extended set, non-English numbers move from 184/198 (92.9%) to 182/198 (91.9%, −2 figures).
 - **Zero English leakage:** Across all 6,399 non-English utterances (primary + extended), **0** non-English clips leaked English spoken-form number words.
+- **Latest `e2061ca2` (2026-11-30) verification (paired INT8 exports on `def83015c8a8`):** The current shipped weights (`e2061ca2`) were verified against `9e462b9f` using their INT8 exports on binary `def83015c8a8` across all 6,039 primary FLEURS clips: **−0.043 pp** pooled WER delta (95% CI `−0.089` to `+0.006`), **25/25** languages non-worse, **0.00 pp** non-English number accuracy delta, **0** English leaks across **5,799** non-English clips, and English FLEURS digit emissions reduced **4 → 0**.
 - **Accuracy differs widely by language:** From 2.3% (Italian) to 21.2% (Slovenian). Stock Ultra has the same spread, so it comes from the base Parakeet Ultra model rather than MimicScribe's fine-tune.
 - **Prior 2026-10-14 Bulgarian number bug retired:** The post-decode digit verbalizer responsible for the earlier Bulgarian "10 000" error was removed; Bulgarian numbers now match stock Ultra at 65/77.
 
 ## Provenance
 
-- **Date:** 2026-11-25
+- **Date:** 2026-11-25 (per-language table for `9e462b9f`, FP16 top-4 on `5dbccc68543c`); 2026-11-30 (paired verification for `e2061ca2` vs. `9e462b9f`, INT8 exports on `def83015c8a8`)
 - **Stock Ultra:** `FluidInference/parakeet-ultra-coreml` (`95eaa59a`)
-- **Spoken-form fine-tune:** `MimicScribe/parakeet-ultra-spoken-coreml` (`9e462b9f`, FP16 top-4 encoder layers)
+- **Spoken-form fine-tune:** `MimicScribe/parakeet-ultra-spoken-coreml` (`9e462b9f` in table above; latest shipped `e2061ca2`)
 - **Hardware:** Apple Silicon (M1 Max, CoreML Neural Engine)
