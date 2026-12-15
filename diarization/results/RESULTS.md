@@ -2,7 +2,16 @@
 
 Pipeline: Parakeet Ultra (spoken-form fine-tune) ASR + Pyannote Community-1 diarization with NVIDIA Nemotron 3 Diarization + on-device post-clustering refinement + Gemini 3.1 Flash Lite for naming.
 
-Run date: 2026-11-28 (post-stop SAA/DER, turn-level & phantom refresh on Parakeet Ultra + Nemotron 3; live speaker labels measured 2026-11-27)
+Run date: 2026-12-11 (post-stop SAA/DER, turn-level & phantom refresh on unified post-stop reconciliation; live speaker labels measured 2026-11-27)
+
+## What's new in the 2026-12-11 update (unified post-stop reconciliation)
+
+**57-file aggregate SAA holds at 98.9% and aggregate DER holds at 14.3%, while far-field speaker counts, short-turn attribution, phantom speakers, and the hidden Unknown bucket all improve.** A unified post-stop reconciliation step now combines Pyannote Community-1 and NVIDIA Nemotron 3 Diarization across both ordinary and crowded meetings, replacing separate crowded-call handling and smoothing brief word-level boundary switches.
+
+- **Meeting-room & far-field gains:** AMI rises to **99.3%** (+0.2 pp, DER `23.4% → 23.0%`) and DiPCo rises to **99.2%** (+0.2 pp, exact speaker counts `4/5 → 5/5`). On the un-tuned **NOTSOFAR-1** 80-meeting far-field eval set, SAA edges up from `98.6%` to **98.7%** (confusion `1.4% → 1.3%`) and exact speaker counts jump from **70 to 75 of 80** meetings (`4` extra down from `9`, `1` missing, `1` segment in Unknown).
+- **Short-turn attribution rises again:** Under-2s clear turns improve from `67.9%` to **69.3%** (+1.4 pp) and under-2s overlapped turns improve from `14.6%` to **16.6%** (+2.0 pp). Turns of 2–10 s hold at **88.5%** and over-10 s turns hold at **98.7%** (`40` of `2,987` turns ≥ 10 s wrong, `1.3%`; **45 of 57** files have none; turns ≥ 5 s drop from `174` to `170` of `5,943`).
+- **Cleaner speaker lists and fewer unattributed fragments:** Uncaught phantom clusters drop from **11 across 9 files** to **8 across 8 files** (every file has at most one, all 1–4 segments long; DiPCo drops from `1` to `0`). Exact visible speaker counts rise from **45 to 46 of 57** files (`6` extra, all `+1` with zero `+2` files; `5` missing). The hidden Unknown bucket drops more than half from **72** segments (`0.82%`, `115` words) to **32** segments (**0.34%**, `72` words / **0.02%** of words).
+- **Tradeoffs, reported as measured:** VoxConverse moves from `99.1%` to **97.9%** (−1.2 pp) and Earnings-21 from `98.3%` to **98.2%** (−0.1 pp), while SCOTUS holds at **99.3%**. The VoxConverse drop comes from two recordings where the unified step keeps large separate clusters apart rather than merging them without strong acoustic agreement, consistent with the pipeline's standing preference for over-segmentation over merging distinct speakers. Under-split speakers hold at **3** across the 57 files (`90 s` absorbed).
 
 ## What's new in the 2026-11-28 update (post-stop diarization, short turns & uncertainty)
 
@@ -38,17 +47,17 @@ The latency comparison table below is carried forward from the 2026-07-17 run.
 
 **SAA = 1 − confusion rate.** Percentage of speech time attributed to the correct speaker.
 
-| Corpus | Files | Pyannote C1 SAA (2026-08-29 run, reference not re-run) | MimicScribe SAA, 2026-09-29 (no Nemotron) | MimicScribe SAA, 2026-09-29 (Nemotron 3, v3 ASR) | **MimicScribe SAA, 2026-11-28 (shipping Ultra + Nemotron 3)** | Speedup |
+| Corpus | Files | Pyannote C1 SAA (2026-08-29 run, reference not re-run) | MimicScribe SAA, 2026-09-29 (no Nemotron) | MimicScribe SAA, 2026-11-28 (Ultra + Nemotron 3) | **MimicScribe SAA, 2026-12-11 (unified reconciliation)** | Speedup |
 |--------|------:|----------------:|----------------:|----------------:|----------------:|--------:|
-| Earnings-21 | 11 | 98.1% | 98.0% | 98.2% | **98.3%** | 3.7x |
-| VoxConverse | 20 | 95.9% | 97.1% | 99.0% | **99.1%** | 4.1x |
-| SCOTUS | 5 | 99.2% | 99.4% | 99.4% | **99.3%** | 5.4x |
-| AMI | 16 | 97.0% | 98.2% | 99.1% | **99.1%** | 3.7x |
-| DiPCo | 5 | — | 97.9% | 99.0% | **99.0%** | — |
+| Earnings-21 | 11 | 98.1% | 98.0% | 98.3% | **98.2%** | 3.7x |
+| VoxConverse | 20 | 95.9% | 97.1% | 99.1% | **97.9%** | 4.1x |
+| SCOTUS | 5 | 99.2% | 99.4% | 99.3% | **99.3%** | 5.4x |
+| AMI | 16 | 97.0% | 98.2% | 99.1% | **99.3%** | 3.7x |
+| DiPCo | 5 | — | 97.9% | 99.0% | **99.2%** | — |
 | **Aggregate** | **57** | — | **98.4%** | **98.9%** | **98.9%** | — |
-| NOTSOFAR-1 eval (not tuned on) | 80 | not run | 91.7% | 98.8% | **98.6%** | — |
+| NOTSOFAR-1 eval (not tuned on) | 80 | not run | 91.7% | 98.6% | **98.7%** | — |
 
-The **2026-11-28** column is the shipping build (`aa3e7f09a`, `v1.0.0-rc.49`: Parakeet Ultra spoken-form ASR + Pyannote Community-1 + NVIDIA Nemotron 3 Diarization on CPU). On the 52-file basis used before DiPCo was added, the 2026-11-28 aggregate is also **98.9%** (up from 98.3% on 2026-08-29). Speedup is diarization-only on Apple M1 Max (ANE vs MPS GPU), carried forward from 2026-07-17. **Pyannote C1** is the reference [community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) pipeline run in Python with default parameters; the reference has not yet been run on DiPCo or NOTSOFAR-1.
+The **2026-12-11** column is commit `b08c0f8db` (Parakeet Ultra spoken-form ASR + Pyannote Community-1 + NVIDIA Nemotron 3 Diarization with unified post-stop reconciliation). On the 52-file basis used before DiPCo was added, the 2026-12-11 aggregate is **98.8%** (vs. 98.9% on 2026-11-28 and 98.3% on 2026-08-29). Speedup is diarization-only on Apple M1 Max (ANE vs MPS GPU), carried forward from 2026-07-17. **Pyannote C1** is the reference [community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) pipeline run in Python with default parameters; the reference has not yet been run on DiPCo or NOTSOFAR-1.
 
 Over-segmentation is preferred over under-segmentation. Merging two speakers in the UI is a single correction; splitting one speaker requires manual per-segment reassignment.
 
@@ -119,39 +128,39 @@ The `~1.4 s` gap between audio-clock (`8.0 s`) and real `1×` (`9.4 s`) reflects
 
 ## Turn-level accuracy
 
-_Measured **2026-11-28** on release build `aa3e7f09a` (57-file canonical corpus, shipping Parakeet Ultra + Nemotron 3)._
+_Measured **2026-12-11** on release build `b08c0f8db` (57-file canonical corpus, unified post-stop reconciliation)._
 
 SAA weights speech by time, so long turns dominate it. Turn-level scoring on the same run measures two sharper questions: how often a substantial contribution lands under the wrong person, and what happens on quick exchanges (definitions under Methodology).
 
-**Substantial turns.** Of the 2,987 covered turns of ten seconds or longer across the corpus, 39 (**1.3%**) end up under the wrong speaker's label (down from 41 / 1.4% on 2026-08-29). **45 of the 57 files have none** (up from 43). At five seconds or longer it is **2.9%** (174 of 5,943, down from 3.2%). The remaining misattributed turns concentrate in the hardest rooms: AMI's EN2002 four-way discussions, DiPCo's dinner parties, and crowded earnings calls.
+**Substantial turns.** Of the 2,987 covered turns of ten seconds or longer across the corpus, 40 (**1.3%**) end up under the wrong speaker's label (vs. 39 / 1.3% on 2026-11-28 and 41 / 1.4% on 2026-08-29). **45 of the 57 files have none.** At five seconds or longer it is **2.9%** (170 of 5,943, down from 174 on 2026-11-28 and 3.2% on 2026-08-29). The remaining misattributed turns concentrate in the hardest rooms: AMI's EN2002 four-way discussions, DiPCo's dinner parties, and crowded earnings calls.
 
-**Quick exchanges.** Attribution falls off with turn length, but every bucket improved over the 2026-08-29 run:
+**Quick exchanges.** Short-turn attribution rose again on both clear and overlapped exchanges:
 
-| Reference turn | Turns | 2026-08-29 | **2026-11-28 (Ultra + Nemotron 3)** |
-|----------------|------:|-----------:|------------------------------------:|
-| Over 10s | 2,983 | 98.6% | **98.7%** |
-| 2–10s | 6,601 | 86.9% | **88.5%** |
-| Under 2s, clear of other speech | 3,387 | 61.0% | **67.9%** |
-| Under 2s, spoken over someone | 4,646 | 12.1% | **14.6%** |
+| Reference turn | Turns | 2026-08-29 | 2026-11-28 | **2026-12-11 (unified reconciliation)** |
+|----------------|------:|-----------:|-----------:|----------------------------------------:|
+| Over 10s | 2,983 | 98.6% | 98.7% | **98.7%** |
+| 2–10s | 6,601 | 86.9% | 88.5% | **88.5%** |
+| Under 2s, clear of other speech | 3,387 | 61.0% | 67.9% | **69.3%** |
+| Under 2s, spoken over someone | 4,646 | 12.1% | 14.6% | **16.6%** |
 
-Percentages report accuracy over covered reference turns (at least 20% of the turn transcribed); the remainder of each bucket is misattributed turns, with untranscribed turns tracked separately (e.g. 179 of 3,387 clear under-2s turns were not transcribed). The last row remains largely a single-stream representation limit: a backchannel spoken over someone else is often absorbed into the dominant speaker's line.
+Percentages report accuracy over covered reference turns (at least 20% of the turn transcribed); the remainder of each bucket is misattributed turns, with untranscribed turns tracked separately (e.g. 190 of 3,387 clear under-2s turns were not transcribed). The last row remains largely a single-stream representation limit: a backchannel spoken over someone else is often absorbed into the dominant speaker's line.
 
 ## Phantom-speaker accounting
 
-_Measured **2026-11-28** on release build `aa3e7f09a`._
+_Measured **2026-12-11** on release build `b08c0f8db`._
 
-SAA measures how much speech time lands on the wrong speaker — it barely moves when the pipeline invents a small extra speaker. So this benchmark also counts **phantom speakers** directly: clusters in the output whose speech belongs to a participant already represented by another cluster. On the 2026-11-28 run, 48 of the 57 files have no phantom speaker (vs. 50 of 57 on 2026-08-29). Of the nine files that do, seven have one and two have two — 11 phantom clusters in total, all 1 to 5 segments long, with 0 merge regressions.
+SAA measures how much speech time lands on the wrong speaker — it barely moves when the pipeline invents a small extra speaker. So this benchmark also counts **phantom speakers** directly: clusters in the output whose speech belongs to a participant already represented by another cluster. On the 2026-12-11 run, **49 of the 57 files have no phantom speaker** (up from 48 of 57 on 2026-11-28). Each of the remaining eight files has one phantom cluster — **8 phantom clusters in total** (down from 11), all 1 to 4 segments long.
 
-| Corpus | Files | Files with a phantom speaker (2026-08-29) | **Files with a phantom speaker (2026-11-28)** |
-|--------|------:|------------------------------------------:|----------------------------------------------:|
-| Earnings-21 | 11 | 1 | **0** |
-| VoxConverse | 20 | 5 | **5** |
-| SCOTUS | 5 | 0 | **0** |
-| AMI | 16 | 1 | **3** |
-| DiPCo | 5 | 0 | **1** |
-| **Total** | **57** | **7** | **9** |
+| Corpus | Files | Files with a phantom speaker (2026-08-29) | Files with a phantom speaker (2026-11-28) | **Files with a phantom speaker (2026-12-11)** |
+|--------|------:|------------------------------------------:|------------------------------------------:|----------------------------------------------:|
+| Earnings-21 | 11 | 1 | 0 | **0** |
+| VoxConverse | 20 | 5 | 5 | **5** |
+| SCOTUS | 5 | 0 | 0 | **0** |
+| AMI | 16 | 1 | 3 | **3** |
+| DiPCo | 5 | 0 | 1 | **0** |
+| **Total** | **57** | **7** | **9** | **8** |
 
-Counting visible speakers directly (the hidden Unknown bucket excluded): the speaker list is exactly right in **45 of 57** files (up from 43 on 2026-08-29; SCOTUS 5/5, DiPCo 4/5, AMI 13/16, Earnings-21 8/11, VoxConverse 15/20), shows extra speakers in **7** files (five with +1, two with +2), and misses a speaker in **5** files (four with −1, one with −2; down from 9 missing on 2026-08-29 and 6 missing on 2026-09-29). The hidden Unknown bucket holds **72** of 8,772 segments (**0.82%**, 115 words / **0.04%** of words), down from 771 segments on 2026-08-29 and 116 on 2026-09-29.
+Counting visible speakers directly (the hidden Unknown bucket excluded): the speaker list is exactly right in **46 of 57** files (up from 45 on 2026-11-28; SCOTUS 5/5, DiPCo 5/5, AMI 13/16, Earnings-21 8/11, VoxConverse 15/20), shows extra speakers in **6** files (all `+1`, zero `+2` files, down from 7), and misses a speaker in **5** files (four `−1`, one `−2`). The hidden Unknown bucket holds **32** of 9,537 segments (**0.34%**, 72 words / **0.02%** of words), down from 72 segments on 2026-11-28, 116 on 2026-09-29, and 771 on 2026-08-29.
 
 ## What the LLM step does
 
@@ -176,7 +185,7 @@ Diarization-only, Apple M1 Max. Pyannote uses MPS (GPU); MimicScribe uses ANE. T
 
 ## DER Breakdown
 
-_Measured **2026-11-28** on release build `aa3e7f09a` (shipping Parakeet Ultra + Nemotron 3)._
+_Measured **2026-12-11** on release build `b08c0f8db` (Parakeet Ultra + unified post-stop reconciliation)._
 
 The DER number on this benchmark mixes three components, only one of which measures attribution quality:
 
@@ -184,19 +193,19 @@ The DER number on this benchmark mixes three components, only one of which measu
 - **Missed speech** — speech the system didn't emit at all. Driven by ASR coverage, not diarization.
 - **False alarm** — hyp-tagged speech that ref marks as silence. Driven by UX choices about how segments are drawn.
 
-**Aggregate DER fell from 16.0% to 14.3% (−1.7 pp), and every component improved.** Confusion dropped from 1.7% to **1.1%**, false alarm from 7.5% to **6.8%**, and missed speech from 6.8% to **6.4%**. DER fell on all five corpora: Earnings-21 15.6% → 14.2%, VoxConverse 14.8% → 12.4%, SCOTUS 1.5% → 1.4%, AMI 26.1% → 23.4%, and DiPCo 29.5% → 26.7%. On NOTSOFAR-1 (80 far-field meetings), DER is **25.3%** (1.4% confusion, 1.3% false alarm, 22.6% missed speech).
+**Aggregate DER holds at 14.3% (1.1% confusion, 6.7% false alarm, 6.5% missed speech).** Relative to 2026-11-28, AMI drops `23.4% → 23.0%` (confusion `0.9% → 0.7%`, false alarm `9.0% → 8.5%`), DiPCo drops `26.7% → 26.5%` (confusion `1.0% → 0.8%`, false alarm `2.3% → 2.0%`), SCOTUS holds at `1.4%`, Earnings-21 moves `14.2% → 14.3%`, and VoxConverse moves `12.4% → 13.6%` (confusion `0.9% → 2.1%`). On NOTSOFAR-1 (80 far-field meetings), DER is **25.5%** (1.3% confusion down from 1.4%, 1.3% false alarm, 22.9% missed speech).
 
 The pipeline collapses consecutive same-speaker word runs into one segment even across mid-thought pauses — a 4-second pause shouldn't split one person's quote into two transcript lines — and every merged-over pause costs false-alarm frames in this scoring. Note the anti-gaming asymmetry: a system that drops mumbled or overlapped speech shows *less* confusion than one that captures it, because missed speech can't be misattributed.
 
 | Corpus | DER | Confusion | False Alarm | Missed |
 |--------|----:|----------:|------------:|-------:|
-| Earnings-21 | 14.2% | 1.7% | 12.4% | 0.1% |
-| VoxConverse | 12.4% | 0.9% | 7.5% | 4.1% |
+| Earnings-21 | 14.3% | 1.8% | 12.4% | 0.1% |
+| VoxConverse | 13.6% | 2.1% | 7.4% | 4.1% |
 | SCOTUS | 1.4% | 0.7% | 0.0% | 0.7% |
-| AMI | 23.4% | 0.9% | 9.0% | 13.5% |
-| DiPCo | 26.7% | 1.0% | 2.3% | 23.4% |
-| **Aggregate (57 files)** | **14.3%** | **1.1%** | **6.8%** | **6.4%** |
-| NOTSOFAR-1 eval (80 files) | 25.3% | 1.4% | 1.3% | 22.6% |
+| AMI | 23.0% | 0.7% | 8.5% | 13.8% |
+| DiPCo | 26.5% | 0.8% | 2.0% | 23.7% |
+| **Aggregate (57 files)** | **14.3%** | **1.1%** | **6.7%** | **6.5%** |
+| NOTSOFAR-1 eval (80 files) | 25.5% | 1.3% | 1.3% | 22.9% |
 
 ## Benchmark vs Production
 
@@ -224,22 +233,21 @@ These results are a **worst-case scenario** using single-channel mixed audio wit
 - **Turn-level metrics**: a turn is consecutive same-speaker reference speech merged across gaps ≤ 0.5 s in the turn-level breakdown (and ≤ 1.0 s in the turn-outcome ratchet); a turn counts as correctly attributed when the majority of the transcribed time in its span carries that speaker's (optimally mapped) label; "spoken over someone" means more than half the turn coincides with another speaker's reference speech
 - **Live speaker metrics (2026-11-27)**: deterministic audio-clock replays use `--replay-live-labels` (first 10 min of AMI, full NOTSOFAR-1); real-time replays use `--replay-live-meeting` at `1×` serially on Apple M1 Max. Both run with default parameters and cold start (no voice profiles).
 - **Diarization**: Pyannote Community-1 via [FluidAudio](https://github.com/FluidInference/FluidAudio) CoreML, with NVIDIA Nemotron 3 Diarization (FluidAudio CoreML, CPU)
-- **ASR**: 2026-11-28 post-stop runs and 2026-11-27 live speaker runs use the shipped **Parakeet Ultra** spoken-form fine-tune via FluidAudio CoreML (`--no-asr-cache` on the 2026-11-28 post-stop sweep); earlier 2026-09-29 and 2026-08-29 runs used Parakeet TDT 0.6B v3.
+- **ASR**: 2026-12-11 and 2026-11-28 post-stop runs and 2026-11-27 live speaker runs use the shipped **Parakeet Ultra** spoken-form fine-tune via FluidAudio CoreML (`--no-asr-cache` on the post-stop sweeps); earlier 2026-09-29 and 2026-08-29 runs used Parakeet TDT 0.6B v3.
 - **LLM**: Gemini 3.1 Flash Lite (temp 0.1, thinking minimal)
 
 ## Reproducibility
 
-The deterministic pipeline runs end-to-end in Swift; Python only does scoring (and, separately, the LLM step — which does not produce the published score). Post-stop **2026-11-28** runs were produced at `parakeet-transcriber` commit `aa3e7f09a` (`v1.0.0-rc.49`) with default parameters and `--no-asr-cache` (`benchmark/results/diarization/diar_2026-11-28.json` and `diar_2026-11-28_notsofar80.json`). Earlier post-stop 2026-09-29 runs were produced at commits `db5059662` (without Nemotron) and `9677ee3be` (with Nemotron 3); 2026-11-27 live speaker measurements were produced at commit `541309fd0`.
+The deterministic pipeline runs end-to-end in Swift; Python only does scoring (and, separately, the LLM step — which does not produce the published score). Post-stop **2026-12-11** runs were produced at `parakeet-transcriber` commit `b08c0f8db` with default parameters and `--no-asr-cache` (`benchmark/results/diarization/diar_2026-12-11.json` and `diar_2026-12-11_notsofar80.json`). Earlier post-stop runs were produced at commits `aa3e7f09a` (2026-11-28), `db5059662` (2026-09-29 without Nemotron), and `9677ee3be` (2026-09-29 with Nemotron 3); 2026-11-27 live speaker measurements were produced at commit `541309fd0`.
 
 ```bash
 # Post-stop deterministic diarization (57-file canonical corpus, fresh Ultra ASR)
-swift build -c release --product mimicscribe --build-system native
-.build/release/mimicscribe --benchmark-pipeline-corpus --corpora ami,dipco,earnings21,scotus,voxconverse --files <57-file-list> --no-asr-cache
-PYTHONPATH=benchmark/src benchmark/.venv313/bin/python3 -m mimicscribe_bench.runner --input-dir <out-dir> --label diar_2026-11-28
+scripts/dev_run.sh -c release --benchmark-pipeline-corpus --corpora ami,dipco,earnings21,scotus,voxconverse --files <57-file-list> --no-asr-cache --out-dir <out-dir>
+PYTHONPATH=benchmark/src benchmark/.venv313/bin/python3 -m mimicscribe_bench.runner --input-dir <out-dir> --label diar_2026-12-11
 
 # NOTSOFAR-1 eval set (80 far-field meetings)
-.build/release/mimicscribe --benchmark-pipeline-corpus --corpora notsofar --no-asr-cache
-PYTHONPATH=benchmark/src benchmark/.venv313/bin/python3 -m mimicscribe_bench.runner --input-dir <out-dir> --corpora notsofar --label diar_2026-11-28_notsofar80
+scripts/dev_run.sh -c release --benchmark-pipeline-corpus --corpora notsofar --no-asr-cache --out-dir <out-dir>
+PYTHONPATH=benchmark/src benchmark/.venv313/bin/python3 -m mimicscribe_bench.runner --input-dir <out-dir> --corpora notsofar --label diar_2026-12-11_notsofar80
 
 # Live speaker separation & labeling (single meeting example, default parameters)
 .build/release/mimicscribe --replay-live-labels --raw-mic <silent.wav> --system <meeting.wav> --out-dir <out> --max-seconds 600
@@ -267,5 +275,6 @@ Every published run of this benchmark, oldest to newest. The full text of each v
 | 2026-09-29 | 57 | **98.4%** | Current main: DER fell on four of five corpora (AMI 26.1% → 24.9%); NOTSOFAR-1 (80 meetings) added at 91.7%, not tuned on. With NVIDIA Nemotron 3 Diarization: **98.9%**, NOTSOFAR-1 98.8% |
 | 2026-11-27 | 10 live | **97.3% live** | Live speaker separation & labeling update (`541309fd0`): cold-start 4-file overlap live SAA `94.7% → 96.5%`; 10-meeting cold-start `97.3%` live SAA (`9/10` exact speaker counts, `80.9%` right at `+10 s`); added quiet `1×` real-time turn-separation latency (`9.4 s` median after change, `6.0 s` after words appear) |
 | 2026-11-28 | 57 + 80 | **98.9%** | Shipping Parakeet Ultra + Nemotron 3 post-stop refresh (`aa3e7f09a`): 57-file aggregate SAA holds at **98.9%** (Earnings-21 98.3%, VoxConverse 99.1%, SCOTUS 99.3%, AMI 99.1%, DiPCo 99.0%; NOTSOFAR-1 98.6%); aggregate DER `16.0% → 14.3%` (every component improved); under-2s clear turns `61.0% → 67.9%`, overlapped `12.1% → 14.6%`; hidden Unknown bucket `116 → 72` segments; crowded-call local refinement and explicit uncertainty marking; small phantom rows `9 → 11` (0 merge regressions) |
+| 2026-12-11 | 57 + 80 | **98.9%** | Unified post-stop reconciliation (`b08c0f8db`): 57-file aggregate SAA holds at **98.9%** and DER at **14.3%** (AMI `99.1% → 99.3%`, DiPCo `99.0% → 99.2%`, SCOTUS `99.3%`, Earnings-21 `98.2%`, VoxConverse `97.9%`); NOTSOFAR-1 rises `98.6% → 98.7%` with exact speaker counts `70/80 → 75/80`; under-2s clear turns `67.9% → 69.3%`, overlapped `14.6% → 16.6%`; phantom clusters `11 → 8` across `8` files (DiPCo `1 → 0`); exact visible speaker counts `45/57 → 46/57` (zero `+2` files); hidden Unknown bucket `72 → 32` segments (`0.34%`) |
 
-Aggregates are comparable only within the same file basis: 58 → 52 removed the Podcast corpus (May 2026); 52 → 57 added DiPCo (July 2026). On the shared 52-file basis, the 2026-07-17 and 2026-08-25 runs both score 98.2%, 2026-08-29 scores 98.3%, and 2026-11-28 scores **98.9%**.
+Aggregates are comparable only within the same file basis: 58 → 52 removed the Podcast corpus (May 2026); 52 → 57 added DiPCo (July 2026). On the shared 52-file basis, the 2026-07-17 and 2026-08-25 runs both score 98.2%, 2026-08-29 scores 98.3%, 2026-11-28 scores 98.9%, and 2026-12-11 scores **98.8%**.
