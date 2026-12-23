@@ -55,7 +55,7 @@ Real earnings calls test spoken numbers, but most figures sit inside a single de
 
 Per-language breakdown on the multilingual stress suites (figures intact, stock → spoken-form):
 - **Break-It v1:** English `899 → 946 / 1,122` (`80.1% → 84.3%`, +47), German `433 → 434 / 510`, Spanish `362 → 363 / 510`, French `112 → 117 / 306`.
-- **Break-It v3 (held-out voices):** English `611 → 640 / 661` (`92.4% → 96.8%`, +29), German `127 → 127 / 138`, Spanish `118 → 114 / 132` (−4).
+- **Break-It v3 (held-out voices):** English `611 → 640 / 661` (`92.4% → 96.8%`, +29; on the 474 figures placed across a window seam, `436 → 463`, `92.0% → 97.7%`), German `127 → 127 / 138`, Spanish `118 → 114 / 132` (−4).
 - **Fast speech (`1.4×`):** Dropped figures fall from `4` on stock to **`0`** on the spoken-form model, and false repeats fall from `4` to **`0`**.
 
 **Caveats:** Break-It uses synthetic text-to-speech audio, not human speakers. Break-It v1 includes voices that overlap the synthetic training voices, whereas v3 and v4 use held-out voices. On v3 Spanish, the spoken-form model gets 4 fewer figures right than stock (`114` vs. `118` of `132`: 1 dropped and 17 corrupted vs. 0 dropped and 14 corrupted on stock), so non-English number accuracy is tracked alongside FLEURS (`1,604 / 1,786`, exact stock parity) rather than claimed as a win on synthetic stress alone.
@@ -77,7 +77,7 @@ Run date: **2026-11-26**, clean release binary of `270d9cc4b` comparing stock Pa
 | Sentence-ending punctuation, precision / recall | **89.2%** / 80.6% |
 | Sentence ends preserved at speaker handoffs | **96.2%** |
 | Sentence starts rendered capitalized | 82.1% *(capitalization precision **89.8%**)* |
-| Spoken numbers intact in the saved transcript | **97.7%** *(2,815 of 2,882; 0 window-stitch errors)* |
+| Spoken numbers intact in the saved transcript | **97.7%** *(2,815 of 2,882)* |
 | Text shown as final that later changed | **0.28%** |
 | Time from you stopping speaking to the text being final | **5.2 to 8.9 s** |
 | Determinism across cold repeat runs (27 files) | **Byte-identical** (27 of 27) |
@@ -206,9 +206,11 @@ Spoken quantities are checked by numeric value rather than spelling, so "$115 mi
 | Rendered as a different quantity | **1** | **1** |
 | Dropped | 7 | 13 |
 | Numbers shown that nobody said | 1 | 8 |
-| Numbers damaged where two decoding windows were stitched | **0** | **0** |
+| Numbers damaged where two decoding windows were stitched | not measurable* | not measurable* |
 
-Across all 12 sessions, live-screen numeric fidelity jumps from `194 of 228` (`85.1%`, 6 corrupted, 28 dropped, 22 invented on the prior 2026-11-14 pin) to **`213 of 227` (`93.8%`, 1 corrupted, 13 dropped, 8 invented, 0 splice defects)**. Even with 12 sessions, this remains a small scripted sample published as a live regression bar; the large public number evaluation is below.
+Across all 12 sessions, live-screen numeric fidelity jumps from `194 of 228` (`85.1%`, 6 corrupted, 28 dropped, 22 invented on the prior 2026-11-14 pin) to **`213 of 227` (`93.8%`, 1 corrupted, 13 dropped, 8 invented)**. Even with 12 sessions, this remains a small scripted sample published as a live regression bar; the large public number evaluation is below.
+
+*\*The stitch check looks for damaged digit patterns, so it cannot read numbers written as words. That covers 5 of the 9 scored sessions (178 of the 227 quantities). It found no damage in the other four.*
 
 ### Numbers in the saved transcript
 
@@ -220,7 +222,7 @@ The live view is one pass over the audio; the transcript you keep is the one tha
 | Rendered as a different quantity | 34 | **28** |
 | Dropped | 57 | **39** |
 | Numbers in the transcript that nobody said | 63 | **58** |
-| Numbers damaged where two decoding windows were stitched | 10 | **0** |
+| Numbers damaged where two decoding windows were stitched | 10 | not measurable* |
 
 By kind of number, on the `9e462b9f` spoken-form FP16 top-4 baseline:
 
@@ -235,7 +237,9 @@ By kind of number, on the `9e462b9f` spoken-form FP16 top-4 baseline:
 
 *(Smaller categories in the by-kind breakdown: 64 compound quantities [63 intact, 1 dropped, 1 nobody said], 14 basis-point figures [14 intact, 1 nobody said], and 3 clock times [3 intact, 2 nobody said] — accounting for the remaining 4 invented figures to reach 58 total. The by-kind table sums to 2,884 scored / 41 dropped vs. 2,882 / 39 in the headline table because two truncated-year items at clip boundaries are excluded from the headline totals while remaining in the category breakdown.)*
 
-Every defect class drops simultaneously against stock Ultra on the same build: corrupted figures `34 → 28`, dropped figures `57 → 39`, invented figures `63 → 58`, and window-stitch splice defects **`10 → 0`**. This table is gated per call and by category; because the substrate is prepared financial remarks read cleanly, it does not measure numbers spoken over another speaker.
+*\*Correction (2026-12-23): this page previously reported `0` here. Five of the six patterns in the stitch check need digits, and the spoken-form model writes numbers as words, so that `0` was not a valid measurement. The rows above it compare numeric values and are unaffected. For numbers at window seams, see the [Break-It stress results](#long-form-number-seam-and-fast-speech-stress-break-it) (synthetic speech).*
+
+Against stock Ultra on the same build, corrupted figures fall `34 → 28`, dropped figures `57 → 39`, and invented figures `63 → 58`. Seven of the 11 calls also supplied short training clips (about 6.6 minutes out of roughly 10 hours), so this is a development set, not a held-out one. This table is gated per call and by category; because the substrate is prepared financial remarks read cleanly, it does not measure numbers spoken over another speaker.
 
 ## Words the recovery layer adds
 
@@ -431,7 +435,7 @@ The values the next release is measured against. A pin is not a target; it is th
 | Saved-transcript quantities rendered as a different quantity | must not rise, per call | 28 |
 | Saved-transcript quantities dropped | must not rise, per call | 39 |
 | Saved-transcript numbers nobody said | must not rise, per call | 58 |
-| Saved-transcript window-stitch number splices | must not rise | 0 |
+| Saved-transcript window-stitch number splices | not measurable on spoken-form output | n/a |
 | Figures where the scale word disagrees | must not rise, tolerance 0 | 1 |
 | Wrong words the recovery layer adds, per hour (end-of-turn + voiced-hole) | regression bar | 28.7 |
 | Added words removed again before saving, per hour | tracked | 7.17 |
