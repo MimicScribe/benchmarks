@@ -15,3 +15,5 @@ Evaluation suites for the [MimicScribe](https://mimicscribe.app) meeting transcr
 | [Screen Capture](screen-capture/) | Presentation pictures from shared windows: how many repeat a screen already captured, and how many faces are blurred before saving | [Results](screen-capture/RESULTS.md) |
 | [Transform](transform/) | Selection-based text transformation quality — number/date/URL preservation, anti-injection from Reference Documents, voice matching, collision resilience | [Results](transform/results/RESULTS.md) |
 | [Performance & Endurance](performance/results/RESULTS.md) | Physical memory footprint, 1× live CPU usage, back-to-back soak tests, 2-hour dual-channel endurance, and memory/CPU/Neural Engine contention on Apple Silicon | [Results](performance/results/RESULTS.md) |
+
+**Background:** [fine-tuning Parakeet Ultra for spoken numbers](https://mimicscribe.app/blog/spoken-form-parakeet) and [local speech recognition compared](https://mimicscribe.app/blog/local-asr-bakeoff)
