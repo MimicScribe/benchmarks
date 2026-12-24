@@ -39,6 +39,11 @@ Two streaming models, Voxtral Realtime 4B and Moonshine Streaming Medium, were
 probed on a single file after publication and are reported separately below.
 Neither was part of the measured comparison and their section says so.
 
+Cohere Transcribe 2 (2B) and 2 Nano (450M) were decoded over the same 27 files
+(plus 18 Earnings-22 calls) on 2026-12-23 and have their own section below,
+decoded and scored together with our current pipeline and fine-tune on one
+scorer build.
+
 ## How to read the numbers on this page
 
 **These error rates are comparisons, not scores.** The AMI reference is the
@@ -56,7 +61,8 @@ FluidAudio batch arm, not the shipping pipeline.** The product's number
 layers that run around the model — repair at the join between two decoding
 windows, and a second look where the decoder emitted nothing over voiced audio.
 (In a live meeting the second of those is off by default as of 2026-09-02; the
-first runs on both paths.) The vendor batch path with the same model and no
+first runs on both paths. *Update: live voiced-hole recovery has been on by
+default on system audio since 2026-09-23 and on mic since 2026-11-17.*) The vendor batch path with the same model and no
 such layers reads 16.37%. The difference, 0.92 points, belongs to the pipeline
 and not to Parakeet, so charging it against Cohere or Granite would overstate
 their gap by that much. Both rows are published in every table, and each
@@ -454,7 +460,7 @@ fidelity and on sentence ends at speaker changes, both measured above.
 
 ## MimicScribe's spoken-form fine-tune — the model the product ships now
 
-> **Update (2026-11-26):** The `5edfc817` fine-tune documented below has since been superseded by the retrained FP16 top-4 spoken-form fine-tune (`9e462b9f`). Current numbers across the same 27-file corpus, held-out meetings, Break-It stress tests, and all 25 languages live in [live-transcription/results/RESULTS.md](../live-transcription/results/RESULTS.md).
+> **Update (2026-12-23):** The `5edfc817` fine-tune documented below has since been superseded by the retrained FP16 top-4 spoken-form fine-tune (`e2061ca2`, shipped 2026-11-30). Current numbers across the same 27-file corpus, held-out meetings, Break-It stress tests, and all 25 languages live in [live-transcription/results/RESULTS.md](../live-transcription/results/RESULTS.md).
 
 Added 2026-10-14. MimicScribe now replaces stock Parakeet Ultra with
 [a fine-tune of it](https://huggingface.co/MimicScribe/parakeet-ultra-spoken-coreml)
@@ -505,6 +511,128 @@ word moved 0.950 → 0.949 and capitalisation precision is level (0.886 → 0.88
 **What it costs.** It sometimes writes "GAAP" as "gap". It keeps the other 24
 languages as they were: on FLEURS read speech it is level with Ultra across all
 25 languages ([multilingual results](../multilingual/RESULTS.md)).
+
+## Cohere Transcribe 2 and 2 Nano
+
+Added 2026-12-23. [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) (2B) and
+[2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) (450M), both Apache 2.0, succeed the
+03-2026 model above. They add word timings and a verbatim mode.
+
+**Both make fewer word errors than every Parakeet arm on this page, including the MimicScribe pipeline.**
+The gain is on earnings calls; on the 16 AMI meetings no difference from the pipeline is detectable.
+Neither replaces the model the product ships live, for the reasons below; the 2B as an optional post-call
+second pass for calls is an open candidate once runtime cost is measured.
+
+27 files, pooled, content basis, numbers excluded. Every row here was decoded and scored for this section,
+on one scorer build:
+
+| arm | error rate | sub | del | ins | AMI | Earnings-21 |
+|---|---:|---:|---:|---:|---:|---:|
+| **Cohere Transcribe 2 (2B)** | **12.65%** | 5,668 | 11,561 | 3,743 | **19.93%** | **6.49%** |
+| Cohere Transcribe 2 Nano (450M) | 12.91% | 6,375 | 10,808 | 4,211 | 20.27% | 6.67% |
+| MimicScribe pipeline, current fine-tune (`e2061ca2`) | 13.34% | 7,283 | **10,119** | 4,716 | 20.27% | 7.48% |
+| Current fine-tune, FluidAudio batch | 13.85% | 7,279 | 10,881 | 4,793 | 20.94% | 7.84% |
+| Stock Parakeet Ultra, FluidAudio batch | 13.91% | 7,244 | 11,018 | 4,796 | 21.02% | 7.89% |
+
+**Two questions, two comparators.** The batch rows are the like-for-like comparison between models; the
+pipeline row is the comparison with the product. Differences, with 95% intervals from resampling whole files:
+
+| difference in error rate | 27 files | AMI | Earnings-21 | Earnings-22, 18 calls |
+|---|---:|---:|---:|---:|
+| 2B − fine-tune, batch | −1.20 [−1.48, −0.89] | −1.01 [−1.57, −0.49] | −1.35 [−1.63, −1.12] | −1.64 [−1.95, −1.38] |
+| Nano − fine-tune, batch | −0.94 [−1.19, −0.57] | −0.67 [−1.08, +0.06] | −1.17 [−1.41, −0.99] | −1.48 [−1.73, −1.26] |
+| 2B − pipeline | −0.69 [−1.00, −0.32] | −0.34 [−0.92, +0.29] | −0.99 [−1.25, −0.76] | −1.27 [−1.58, −1.01] |
+| Nano − pipeline | −0.44 [−0.73, −0.01] | 0.00 [−0.57, +0.79] | −0.81 [−1.03, −0.64] | −1.10 [−1.37, −0.88] |
+
+Both Cohere sizes beat the pipeline on 11 of 11 Earnings-21 calls and 18 of 18 Earnings-22 calls (a
+development set of ours, added for more call audio). An independent scorer using true minimum edit distance
+and no app text normalizer confirms the same ranking with slightly larger Cohere leads vs the pipeline
+(2B −0.80 [−1.11, −0.45], Nano −0.48 [−0.80, −0.03]).
+
+| | 2B | Nano | pipeline | fine-tune, batch | stock Ultra, batch |
+|---|---:|---:|---:|---:|---:|
+| Clean speech deleted, AMI, fillers stripped | 2.67% | 2.17% | **1.85%** | 2.01% | 2.11% |
+| Figures right, E21 + E22 (7,660): as written / as digits | 7,352 / 7,349 | 7,375 / **7,374** | **7,384** / 7,354 | 7,346 / 7,310 | 7,274 / 7,257 |
+| Figures never said (as written) | **95** | 105 | 142 | 153 | 118 |
+| Sentence ends, AMI: precision / recall | 0.670 / 0.782 | 0.686 / 0.819 | 0.785 / 0.810 | 0.788 / 0.802 | 0.786 / 0.792 |
+| Sentence ends at a speaker change, AMI (16 meetings) | 79.6% | **85.1%** | 84.4% | 85.4% | 84.2% |
+| Sentence ends, Earnings-21: precision / recall | 0.812 / 0.820 | 0.804 / 0.820 | 0.892 / 0.806 | 0.894 / 0.801 | 0.890 / 0.807 |
+
+**Numbers are a tie.** Figures are matched by value, so "2028" and "twenty twenty eight" count the same.
+Converting every arm's rows to digits first moves the pipeline down by 30 figures (0.39 points), putting
+Nano ahead (7,374 against 7,354) and 2B within 5 (7,349). In addition, one call (`4467434`, Net1 UEPS
+Technologies) accounts for 14 of the 2B's and 5 of Nano's misses solely because Cohere wrote the company
+name as "NetOne" instead of "Net 1". Excluding that call, Nano ties the pipeline as written (7,160 vs 7,160)
+and both Cohere sizes lead in digits (Nano +28, 2B +12).
+
+**The same number, written two ways.** The live pipeline re-reads overlapping windows and merges them, so a
+model that writes a number in digits in one window and in words in the next causes trouble there. On 17
+synthetic English meetings (Break-It v3 and v4), each decoded as separate 15-second windows from two
+starting points:
+
+| | 2B | Nano | fine-tune | stock Ultra |
+|---|---:|---:|---:|---:|
+| Same number correct in digits in one window and words in the other (pooled) | 12.9% | 12.3% | **0 of 893** | 5.8% |
+| — Break-It v3 (5 stress-test meetings) | 15.2% | 18.1% | **0%** | 0.9% |
+| — Break-It v4 (12 conversational meetings) | 10.9% | 7.2% | **0%** | 10.0% |
+| Value right, per window | 95.3% | 93.6% | **98.3%** | 88.4% |
+
+**This test favors us.** It was built for this fault, and our fine-tune had to pass it before release.
+Switching more than stock Parakeet holds only on v3 (stress-test number traps); on the more conversational
+v4 meetings, Nano switches less than stock (7.2% vs 10.0%) and 2B is level with it (10.9%). What holds
+across both beds is that both Cohere models switch formats between windows—including 10.5–11.8% strictly
+mid-window, away from window edges—and our fine-tune does not. Decoded once, in Cohere's own chunks of up
+to 35 seconds, the 2B gets as many of these figures right as the fine-tune in batch (1,263 against 1,261 of
+1,303; Nano 1,248) while inventing far fewer numbers (2B 10, Nano 14, fine-tune 41, stock 50).
+
+**A blind judge favors the 2B on calls.** Claude Haiku compared 165 excerpts of about 70 words with the
+human reference, not knowing which arm wrote which. Excerpts with a real fault: 2B 14, Nano 25, pipeline
+33, fine-tune batch 39, stock batch 44. The entire lead is on calls:
+
+- **Earnings-21 (55):** 2B 2, Nano 5, pipeline 12, fine-tune 17, stock 18.
+- **Earnings-22 (55):** 2B 4, Nano 9, pipeline 15, fine-tune 13, stock 16.
+- **AMI meetings (55):** 2B 8, Nano 11, pipeline 6, fine-tune 9, stock 10 (too close to call).
+
+The 2B's overall lead over the pipeline holds when excerpts from one recording are grouped (p = 0.006; on
+the 142 excerpts with all 3 votes for every arm, 2B 13 vs pipeline 27, 8 vs 22 paired, file-clustered
+p = 0.034); Nano's does not (p = 0.26). The judge caught 30 of 31 planted faults and flagged 0 of 8 clean
+copies, and an independent blind human read of 30 excerpts agreed on the ranking (faults: 2B 4, Nano 9,
+pipeline 13, fine-tune 14, stock 15). Caveats: one small model, 23 of 489 jobs returned empty and 4 returned
+partial letters, and heavily overlapped speech was not sampled. These counts do not mix with earlier judges
+on this page.
+
+**Loops.** 5 of 7,866 Cohere chunks hit CoreML's 251-token output limit repeating a word or phrase (2B 2,
+Nano 3; non-looping chunks peaked at 211 tokens, well below the cap). In Cohere's own runtime 3 of the 5
+loop too. The 2B also wrote a repeated sentence over one silent stretch (`ami_ES2016a_1338`, 56 words, on
+both Neural Engine and CPU decoders); Cohere's runtime wrote nothing there. Repeated filled pauses are
+removed before scoring, which flatters the 2B by at most 0.15 points (250 looped words in `EN2002b`) and
+Nano by 0.04 points (62 in `EN2006b`).
+
+**Contamination.** Cohere names no training sets, so whether these models saw AMI or the earnings calls is
+unknown. On 6 private scripted recordings Cohere cannot have trained on, both sizes still beat the fine-tune
+in batch (WER: 2B 12.81%, Nano 13.63%, fine-tune 16.11%, stock 16.06%). Our fine-tune trained on clips from
+7 of the 11 Earnings-21 calls (and other AMI meetings and other Earnings-22 calls, with 0 file overlap on
+the 16 AMI or 18 Earnings-22 beds) and was accepted on gates that include both earnings sets and Break-It
+v3/v4; on the 4 clean Earnings-21 calls both Cohere models still lead on WER and tie on numbers (pipeline
+1,082, Nano 1,080, 2B 1,076 of 1,113).
+
+**Setup.** English named, verbatim, greedy, no repetition control, Cohere's chunking rule (cut at the
+quietest 100 ms in the last 5 of 35 seconds, no overlap). On 3 full recordings (1 AMI, 1 E21, 1 E22; 56
+minutes, 104 chunks), chunk boundaries matched Cohere's `transformers` runtime to 0.0 ms and only 0.06% of
+words (5 of 8,016, 2B) and 0.14% (11 of 8,010, Nano) differed (earlier 5–6 short clips: 0.37% / 0.71%).
+Download footprint: 4.3 GB for 2B (fp16), 0.5 GB for Nano (int8), ~0.7 GB for our Parakeet Ultra fine-tune.
+Pass marks were written before decoding. The pipeline arm runs a release build of 2026-12-19 (`5620eee25969`,
+zero ASR/merge/diarization code changes up to `v1.0.0-rc.57`, caches off) through the headless single-channel
+file-import harness (note: voiced-hole recovery now runs live by default as well, superseding the 2026-09-02
+note at the top of this page). One run per arm, on one M1 Max.
+
+**Verdict: not a live replacement, and the 2B on calls is a real second-pass candidate.** Number switching
+and extra full stops rule out live use (plus missed speaker-change boundaries for the 2B, 79.6% vs 84.4%;
+Nano matches the pipeline at 85.1%, and whether extra mid-sentence stops affect speaker splitting was not
+tested). As an overall second pass after the call, both fell short of the 1-point gain we had asked for and
+deleted more clean speech on AMI than the pipeline. On earnings calls alone, the 2B wins every file by
+~1.0–1.3 points and cuts blind-judge faults from 27 to 6. **Not measured:** live speed, memory, word-timing
+accuracy, languages other than English, Macs with 8 GB.
 
 ## Nemotron Speech Streaming 0.6B
 
@@ -1396,6 +1524,10 @@ they moved) and a fresh judge run.
 | Parakeet Unified 0.6B (arm, 27 files, 2026-09-25) | `nvidia/parakeet-unified-en-0.6b` via `FluidInference/parakeet-unified-en-0.6b-coreml`, int8 | streaming encoder `70_7_7` weights `f145c8da…`, offline encoder `f984b815…`; FluidAudio same | 2026-04-07 | CoreML on Apple Silicon, `StreamingUnifiedAsrManager`, 1,120 ms |
 | Nemotron Speech Streaming 0.6B (arm, 27 files, 2026-09-28) | `nvidia/nemotron-speech-streaming-en-0.6b` via `FluidInference/nemotron-speech-streaming-en-0.6b-coreml`, int8 encoder; the checkpoint behind the conversion is not stated (NVIDIA `main` is 2026-03-13, branch `nemotron-speech-streaming-jan2026` is the January one) | headline: 1,120 ms tier, encoder weights `409df110…`; secondary: 2,240 ms tier, `0c67d14d…`; CoreML repository revision `e673531c…`; FluidAudio upstream `21493f8dac5a97e65742e6ff26f42f164c2fda0f` (v0.17.4) | 2025-12-17 | CoreML on Apple Silicon, library-default compute units, `StreamingNemotronAsrManager`, M1 Max |
 | Moonshine Streaming Medium (probe, 1 file, 2026-09-21) | `moonshine-ai/moonshine-streaming-medium`, vendor build `quantized_26_08_21` | vendor download, not the Hugging Face weights; `moonshine-voice` 0.1.5, 200 ms chunks | 2026-01-06 | ONNX Runtime 1.23.2, CPU |
+| Cohere Transcribe 2 (arm, 27 files + 18 calls, 2026-12-23) | `CohereLabs/cohere-transcribe-2.0` via `FluidInference/cohere-transcribe-2.0-coreml`, fp16 | `e7a14c47`; CoreML `3f6bb6d6` | 2026-12-04 | CoreML on Apple Silicon, FluidAudio upstream `7e73ea30` (v0.18.8), encoder on the Neural Engine, decoder on the CPU |
+| Cohere Transcribe 2 Nano (same) | `CohereLabs/cohere-transcribe-2.0-nano` via `FluidInference/cohere-transcribe-2.0-nano-coreml`, int8 | `d99838e2`; CoreML `e7abe352` | 2026-12-04 | same, Neural Engine |
+| MimicScribe pipeline, current fine-tune (same) | `MimicScribe/parakeet-ultra-spoken-coreml` | `e2061ca2`; `mimicscribe-bench` `5620eee25969` (matches `v1.0.0-rc.57`), caches off | 2026-10-09 (rev 2026-11-30) | CoreML on Apple Silicon, FluidAudio `ee1d57ce`, file-import corpus harness |
+| Parakeet Ultra and current fine-tune, batch (same) | `FluidInference/parakeet-ultra-coreml`; `MimicScribe/parakeet-ultra-spoken-coreml` | `95eaa59a`; `e2061ca2` | 2026-09-22; 2026-10-09 (rev 2026-11-30) | CoreML, FluidAudio `ee1d57ce` |
 
 Both CoreML encoder files come from `FluidInference/parakeet-tdt-0.6b-v3-coreml`.
 The rebuilt int8 encoder the product ships has `weights/weight.bin` SHA-256
